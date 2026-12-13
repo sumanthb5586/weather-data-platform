@@ -1,0 +1,4 @@
+requests==2.34.2
+boto3==1.44.23
+pandas==3.1.2
+pyarrow==26.0.1
