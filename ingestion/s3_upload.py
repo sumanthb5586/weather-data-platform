@@ -13,11 +13,17 @@ bucket_name = "sumanth-weather-data"
 # Define the local file path
 file_path = "datasets/weather.json"
 
-# Generate the current UTC timestamp
-timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
+# Get the current UTC date and time
+now = datetime.now(timezone.utc)
 
-# Define the S3 object key
-object_key = f"raw/weather/weather_{timestamp}.json"
+# Generate the date-based partition path
+partition = now.strftime("year=%Y/month=%m/day=%d")
+
+# Generate a unique timestamp for the filename
+timestamp = now.strftime("%H%M%S_%f")
+
+# Create the partitioned S3 object key
+object_key = f"raw/weather/{partition}/weather_{timestamp}.json"
 
 # Upload the local file to S3
 s3.upload_file(file_path, bucket_name, object_key)
