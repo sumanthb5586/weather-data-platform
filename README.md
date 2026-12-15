@@ -22,11 +22,11 @@ End-to-end weather data ingestion and processing pipeline that collects current 
 ```mermaid
 flowchart LR
     API["Open-Meteo API"] -->|"weather_api.py"| RawLocal["datasets/weather.json"]
-    RawLocal -->|"s3_upload.py"| S3Raw["S3: raw/weather/*.json"]
+    RawLocal -->|"s3_upload.py"| S3Raw["S3: raw/weather/year=YYYY/month=MM/day=DD/*.json"]
     S3Raw -->|"s3_list.py / s3_read.py"| Inspect["List & Inspect"]
     S3Raw -->|"s3_download.py"| LocalDL["datasets/downloaded_weather.json"]
     S3Raw -->|"weather_etl.py"| ParquetLocal["datasets/weather.parquet"]
-    ParquetLocal -->|"weather_etl.py"| S3Proc["S3: processed/weather/*.parquet"]
+    ParquetLocal -->|"weather_etl.py"| S3Proc["S3: processed/weather/year=YYYY/month=MM/day=DD/*.parquet"]
 ```
 
 ## Project Structure
@@ -70,14 +70,25 @@ Run all scripts from the repository root:
 .venv/bin/python ingestion/weather_etl.py
 ```
 
+## Date-Based S3 Partitioning
+
+Raw JSON and processed Parquet files are stored in Hive-style UTC date partitions:
+
+```text
+raw/weather/year=YYYY/month=MM/day=DD/weather_HHMMSS_microseconds.json
+processed/weather/year=YYYY/month=MM/day=DD/weather_HHMMSS_microseconds.parquet
+```
+
+This layout enables **partition pruning**: analytics engines (such as Amazon Athena, Spark, or Trino) can filter on `year`, `month`, and `day` to scan only the relevant date folders rather than reading the entire bucket.
+
 ## Verified Results
 
 - `ingestion/weather_api.py`: Collected `10` city weather records from Open-Meteo (`Houston`, `Dallas`, `New York`, `Chicago`, `Los Angeles`, `Seattle`, `Miami`, `Denver`, `Boston`, `Atlanta`) into `datasets/weather.json`.
-- `ingestion/s3_upload.py`: Uploaded raw JSON to `s3://sumanth-weather-data/raw/weather/weather_20261213_235425_469001.json`.
-- `ingestion/s3_list.py`: Listed `2` objects under `raw/weather/`.
-- `ingestion/s3_read.py`: Loaded the latest raw S3 JSON into a Pandas DataFrame (`10` rows × `6` columns).
+- `ingestion/s3_upload.py`: Uploaded raw JSON to `s3://sumanth-weather-data/raw/weather/year=2026/month=12/day=15/weather_021345_131659.json`.
+- `ingestion/s3_list.py`: Listed `4` objects under `raw/weather/`.
+- `ingestion/s3_read.py`: Selected the latest raw S3 JSON by `LastModified` and loaded it into a Pandas DataFrame (`10` rows × `6` columns).
 - `ingestion/s3_download.py`: Downloaded the latest raw S3 JSON to `datasets/downloaded_weather.json`.
-- `ingestion/weather_etl.py`: Dropped nulls/duplicates, parsed `observation_time` and `ingested_at` as UTC datetimes, wrote `datasets/weather.parquet` (`10` records), and uploaded `processed/weather/weather_20261213_235425_469001.parquet` to S3.
+- `ingestion/weather_etl.py`: Selected the latest raw S3 JSON by `LastModified`, dropped nulls/duplicates, parsed `observation_time` and `ingested_at` as UTC datetimes, wrote `datasets/weather.parquet` (`10` records), and uploaded `processed/weather/year=2026/month=12/day=15/weather_021345_131659.parquet` to S3.
 
 ---
 

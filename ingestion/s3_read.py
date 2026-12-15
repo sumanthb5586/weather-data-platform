@@ -22,7 +22,8 @@ objects = response.get("Contents", [])
 if not objects:
     raise SystemExit("No weather files found")
 
-# Get the latest file using timestamp-based filenames
+# Sort files by their last modified time and get the latest file
+objects.sort(key=lambda obj: obj["LastModified"])
 object_key = objects[-1]["Key"]
 
 # Retrieve the file from S3
